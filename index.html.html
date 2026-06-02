@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>국악 장단 스튜디오</title>
+<style>
+body{font-family:sans-serif;max-width:1100px;margin:auto;padding:20px}
+h1,h2{text-align:center}
+.panel{border:1px solid #ccc;border-radius:10px;padding:15px;margin:15px 0}
+button{padding:10px 16px;margin:4px;font-size:16px}
+#rhythm{min-height:60px;border:1px solid #999;padding:10px;font-size:24px}
+input{padding:8px}
+</style>
+</head>
+<body>
+
+<h1>🥁 국악 장단 스튜디오</h1>
+
+<div class="panel">
+<h2>장단 만들기</h2>
+<button onclick="addBeat('덩')">덩</button>
+<button onclick="addBeat('덕')">덕</button>
+<button onclick="addBeat('쿵')">쿵</button>
+<button onclick="addBeat('기덕')">기덕</button>
+
+<div id="rhythm"></div>
+
+<button onclick="playRhythm()">▶ 재생</button>
+<button onclick="clearRhythm()">🗑 초기화</button>
+</div>
+
+<div class="panel">
+<h2>저장</h2>
+<input id="saveName" placeholder="장단 이름">
+<button onclick="saveRhythm()">저장</button>
+
+<ul id="savedList"></ul>
+</div>
+
+<div class="panel">
+<h2>🎮 장단 맞히기 게임</h2>
+<button onclick="startQuiz()">문제 출제</button>
+<div id="quizStatus"></div>
+<input id="answer" placeholder="장단 이름 입력">
+<button onclick="checkAnswer()">정답 확인</button>
+</div>
+
+<script>
+let rhythm=[];
+let quizAnswer="";
+
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function drum(freq,duration){
+ const osc=audioCtx.createOscillator();
+ const gain=audioCtx.createGain();
+ osc.frequency.value=freq;
+ osc.type="triangle";
+ osc.connect(gain);
+ gain.connect(audioCtx.destination);
+ gain.gain.setValueAtTime(0.3,audioCtx.currentTime);
+ gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+duration);
+ osc.start();
+ osc.stop(audioCtx.currentTime+duration);
+}
+
+const sounds={
+ "덩":()=>drum(120,0.25),
+ "덕":()=>drum(260,0.12),
+ "쿵":()=>drum(90,0.35),
+ "기덕":()=>{drum(350,0.08); setTimeout(()=>drum(260,0.08),100);}
+};
+
+function addBeat(b){
+ rhythm.push(b);
+ displayRhythm();
+ sounds[b]();
+}
+
+function displayRhythm(){
+ document.getElementById("rhythm").textContent=rhythm.join(" ");
+}
+
+function clearRhythm(){
+ rhythm=[];
+ displayRhythm();
+}
+
+async function playRhythm(){
+ for(const beat of rhythm){
+   sounds[beat]();
+   await new Promise(r=>setTimeout(r,600));
+ }
+}
+
+function saveRhythm(){
+ const name=document.getElementById("saveName").value.trim();
+ if(!name || rhythm.length===0) return;
+
+ let saved=JSON.parse(localStorage.getItem("jangdanStudio")||"[]");
+ saved.push({name,rhythm:[...rhythm]});
+ localStorage.setItem("jangdanStudio",JSON.stringify(saved));
+ loadSaved();
+}
+
+function loadSaved(){
+ const saved=JSON.parse(localStorage.getItem("jangdanStudio")||"[]");
+ const list=document.getElementById("savedList");
+ list.innerHTML="";
+
+ saved.forEach((item,index)=>{
+   const li=document.createElement("li");
+   li.innerHTML=`<b>${item.name}</b>
+   <button onclick="loadRhythm(${index})">불러오기</button>
+   <button onclick="deleteRhythm(${index})">삭제</button>`;
+   list.appendChild(li);
+ });
+}
+
+function loadRhythm(index){
+ const saved=JSON.parse(localStorage.getItem("jangdanStudio")||"[]");
+ rhythm=[...saved[index].rhythm];
+ displayRhythm();
+}
+
+function deleteRhythm(index){
+ let saved=JSON.parse(localStorage.getItem("jangdanStudio")||"[]");
+ saved.splice(index,1);
+ localStorage.setItem("jangdanStudio",JSON.stringify(saved));
+ loadSaved();
+}
+
+async function startQuiz(){
+ const saved=JSON.parse(localStorage.getItem("jangdanStudio")||"[]");
+ if(saved.length===0){
+   alert("먼저 장단을 저장하세요.");
+   return;
+ }
+
+ const item=saved[Math.floor(Math.random()*saved.length)];
+ quizAnswer=item.name;
+ document.getElementById("quizStatus").textContent="장단을 듣고 이름을 맞혀보세요!";
+
+ for(const beat of item.rhythm){
+   sounds[beat]();
+   await new Promise(r=>setTimeout(r,600));
+ }
+}
+
+function checkAnswer(){
+ const ans=document.getElementById("answer").value.trim();
+ if(ans===quizAnswer){
+   alert("정답!");
+ }else{
+   alert("오답! 정답: "+quizAnswer);
+ }
+}
+
+loadSaved();
+</script>
+
+</body>
+</html>
